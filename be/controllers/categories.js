@@ -1,0 +1,120 @@
+const { PrismaClient } = require('../generated/prisma');
+const prisma = new PrismaClient();
+
+const categoriesControllers = {
+  // Lấy danh sách
+  getCategories: async (req, res) => {
+    try {
+      let page = parseInt(req.query.page, 10) || 1;
+      let limit = parseInt(req.query.limit, 10) || 10;
+      const search = req.query.search || '';
+      const isActive = req.query.isActive;
+
+      if (page < 1) page = 1;
+      if (limit < 1) limit = 10;
+      if (limit > 100) limit = 100;
+
+      const skip = (page - 1) * limit;
+
+      // Build where condition
+      const where = {
+        ...(search && {
+          name: {
+            contains: search,
+            mode: 'insensitive', // không phân biệt hoa thường
+          },
+        }),
+        ...(isActive !== undefined &&
+          isActive !== '' && {
+            isActive: isActive === 'true',
+          }),
+      };
+
+      console.log(where);
+
+      // Query song song
+      const [categories, total] = await Promise.all([
+        prisma.category.findMany({
+          skip,
+          take: limit,
+          where,
+          orderBy: { id: 'desc' }, // mới nhất trước
+        }),
+        prisma.category.count({ where }),
+      ]);
+
+      res.json({
+        data: categories,
+        meta: {
+          total,
+          page,
+          limit,
+          pageCount: Math.ceil(total / limit),
+        },
+      });
+    } catch (error) {
+      console.error(error);
+      res.status(500).json({ error: 'Internal server error' });
+    }
+  },
+
+  // Lấy chi tiết
+  getCategoryById: async (req, res) => {
+    try {
+      const { id } = req.params;
+      const category = await prisma.category.findUnique({
+        where: { id: Number(id) },
+      });
+      if (!category)
+        return res.status(404).json({ error: 'Category not found' });
+      res.json(category);
+    } catch (error) {
+      console.error(error);
+      res.status(500).json({ error: 'Internal server error' });
+    }
+  },
+
+  // Tạo mới
+  createCategory: async (req, res) => {
+    try {
+      const { name, slug, isActive } = req.body;
+      const newCategory = await prisma.category.create({
+        data: { name, slug, isActive },
+      });
+      res.json(newCategory);
+    } catch (error) {
+      console.error(error);
+      res.status(500).json({ error: 'Internal server error' });
+    }
+  },
+
+  // Cập nhật
+  updateCategory: async (req, res) => {
+    try {
+      const { id } = req.params;
+      const { name, description, isActive, isDeleted } = req.body;
+      const updated = await prisma.category.update({
+        where: { id: Number(id) },
+        data: { name, description, isActive, isDeleted },
+      });
+      res.json(updated);
+    } catch (error) {
+      console.error(error);
+      res.status(500).json({ error: 'Internal server error' });
+    }
+  },
+
+  // Xoá
+  deleteCategory: async (req, res) => {
+    try {
+      const { id } = req.params;
+      await prisma.category.delete({ where: { id: Number(id) } });
+      res.json({ message: 'Category deleted successfully' });
+    } catch (error) {
+      console.error(error);
+      res.status(500).json({ error: 'Internal server error' });
+    }
+  },
+};
+
+module.exports = categoriesControllers;

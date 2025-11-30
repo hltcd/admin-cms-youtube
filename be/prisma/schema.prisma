@@ -1,0 +1,81 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id Int @id @default(autoincrement())
+  username String @unique
+  password String
+  role String
+  isActive Boolean
+  isDeleted Boolean
+}
+
+model Category {
+  id Int @id @default(autoincrement())
+  name String @unique
+  slug String @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  isActive Boolean @default(true)
+  isDeleted Boolean @default(false)
+
+  products Product[]
+}
+
+model Product {
+  id Int @id  @default(autoincrement())
+  name String 
+  description String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  isActive Boolean @default(true)
+  isDeletedAt Boolean @default(false)
+
+  categoryId Int 
+  category Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  colors ProductColor[]
+}
+
+model ProductColor {
+  id Int @id @default(autoincrement())
+  productId Int
+  color String 
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  images ProductColorImage[]
+
+  variants ProductVariant[]
+}
+
+model ProductColorImage {
+  id Int @id @default(autoincrement())
+  colorId Int
+  imageUrl String
+  order Int
+
+  color ProductColor @relation(fields: [colorId], references: [id] , onDelete: Cascade)
+}
+
+model ProductVariant {
+   id Int @id @default(autoincrement())
+   colorId Int
+   size String
+   price Float
+   stock Int
+
+  color ProductColor @relation(fields: [colorId], references: [id] , onDelete: Cascade)
+}
